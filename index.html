@@ -2,198 +2,224 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Nearby Coworking — Bangalore</title>
+  <title>Bangalore Coworking Finder</title>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <!-- MapLibre GL -->
-  <link href="https://unpkg.com/maplibre-gl@2.4.0/dist/maplibre-gl.css" rel="stylesheet" />
+
+  <!-- Mapbox -->
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.1.2/mapbox-gl.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.1.2/mapbox-gl.css" rel="stylesheet" />
+
   <style>
-    html,body,#map { height:100%; margin:0; padding:0; }
+    html, body, #map { height: 100%; margin: 0; }
+
     .topbar {
-      position: absolute; left:12px; top:12px; z-index: 2;
-      background: rgba(255,255,255,0.95); padding:10px 12px; border-radius:8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12); font-family: system-ui, -apple-system, "Segoe UI", Roboto;
+      position: absolute; 
+      left: 12px; 
+      top: 12px; 
+      z-index: 10;
+      background: rgba(255,255,255,0.95); 
+      padding: 12px 14px; 
+      border-radius: 8px;
+      font-family: system-ui;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
     }
-    .btn { cursor:pointer; padding:6px 8px; border-radius:6px; border:1px solid #ddd; background:#fff; margin-right:6px; }
+
+    .btn {
+      cursor: pointer;
+      padding: 6px 8px;
+      background: white;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+      margin-right: 6px;
+    }
+
     .marker {
-      width:18px; height:18px; border-radius:50%;
-      background:#ff4d4f; border:2px solid white; box-shadow:0 1px 3px rgba(0,0,0,0.3);
+      width: 18px;
+      height: 18px;
+      background: #ff4d4f;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
     }
-    .popup h3 { margin:0 0 6px 0; font-size:14px; }
-    .popup p { margin:0; font-size:13px; color:#333; }
+
+    .popup h3 { margin: 0 0 6px; font-size: 14px; }
+    .popup p { margin: 0; font-size: 13px; color: #444; }
   </style>
 </head>
 <body>
-  <div id="map"></div>
-  <div class="topbar" id="topbar">
-    <strong>Nearby coworking — Bangalore</strong>
-    <div style="margin-top:8px;">
-      <button class="btn" id="locateBtn">Find near me</button>
-      <button class="btn" id="refreshBtn">Refresh</button>
-      <label style="margin-left:6px;font-size:13px;color:#444">radius:
-        <select id="radiusSelect">
-          <option value="2000">2km</option>
-          <option value="5000" selected>5km</option>
-          <option value="10000">10km</option>
-        </select>
-      </label>
-    </div>
-    <div id="status" style="margin-top:8px;font-size:13px;color:#555">Ready.</div>
+
+<div id="map"></div>
+
+<div class="topbar">
+  <strong>Bangalore Coworking Finder</strong><br><br>
+
+  <button class="btn" id="locateBtn">Find Near Me</button>
+  <button class="btn" id="refreshBtn">Refresh</button>
+
+  <label style="margin-left: 6px;">
+    Radius:
+    <select id="radiusSelect">
+      <option value="2000">2 km</option>
+      <option value="5000" selected>5 km</option>
+      <option value="10000">10 km</option>
+    </select>
+  </label>
+
+  <div id="status" style="margin-top: 8px; font-size: 13px; color: #555;">
+    Ready.
   </div>
+</div>
 
-  <script src="https://unpkg.com/maplibre-gl@2.4.0/dist/maplibre-gl.js"></script>
-  <script>
-  // Helper: escape html
-  function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+<script>
+// ------------------------------------------------------------
+// CONFIG
+// ------------------------------------------------------------
+mapboxgl.accessToken = "pk.eyJ1IjoiYXJ1bmJhYiIsImEiOiJjbWl0eWdjYmIwNW1pM2VxdnFmcDB5bHZlIn0.DjcHOu9h3WqSsl8SHH8kOA";
 
-  // Default Bangalore center if geolocation denied
-  const BENGALURU = { lat: 12.9715987, lon: 77.5945627 };
+const DEFAULT_BLR = { lat: 12.9715987, lon: 77.5945627 };
+const statusEl = document.getElementById("status");
 
-  const statusEl = document.getElementById('status');
-  const locateBtn = document.getElementById('locateBtn');
-  const refreshBtn = document.getElementById('refreshBtn');
-  const radiusSelect = document.getElementById('radiusSelect');
+// ------------------------------------------------------------
+// MAP INIT
+// ------------------------------------------------------------
+const map = new mapboxgl.Map({
+  container: "map",
+  style: "mapbox://styles/mapbox/streets-v12",
+  center: [DEFAULT_BLR.lon, DEFAULT_BLR.lat],
+  zoom: 12
+});
 
-  // Map init
-  const map = new maplibregl.Map({
-    container: 'map',
-    style: {
-      "version": 8,
-      "sources": {
-        "osm-tiles": {
-          "type": "raster",
-          "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-          "tileSize": 256,
-          "attribution": "© OpenStreetMap contributors"
-        }
-      },
-      "layers": [
-        { "id": "osm-tiles", "type":"raster", "source":"osm-tiles" }
-      ]
-    },
-    center: [BENGALURU.lon, BENGALURU.lat],
-    zoom: 12
-  });
+let markers = [];
+function clearMarkers() {
+  markers.forEach(m => m.remove());
+  markers = [];
+}
 
-  // Markers group so we can clear easily
-  let markers = [];
-
-  function clearMarkers() {
-    markers.forEach(m => m.remove());
-    markers = [];
-  }
-
-  // Build Overpass API query using 'around' (radius in meters)
-  function buildOverpassQuery(lat, lon, radius) {
-    // We'll fetch nodes, ways and relations tagged as coworking
-    return `
+// ------------------------------------------------------------
+// OVERPASS QUERY BUILDER
+// ------------------------------------------------------------
+function buildQuery(lat, lon, radius) {
+  return `
 [out:json][timeout:25];
 (
   node["office"="coworking"](around:${radius},${lat},${lon});
   way["office"="coworking"](around:${radius},${lat},${lon});
   relation["office"="coworking"](around:${radius},${lat},${lon});
+
   node["amenity"="coworking_space"](around:${radius},${lat},${lon});
   way["amenity"="coworking_space"](around:${radius},${lat},${lon});
   relation["amenity"="coworking_space"](around:${radius},${lat},${lon});
-  node["office"="coworking_space"](around:${radius},${lat},${lon});
-  way["office"="coworking_space"](around:${radius},${lat},${lon});
-  relation["office"="coworking_space"](around:${radius},${lat},${lon});
 );
-out center;`;
+out center;
+`;
+}
+
+// ------------------------------------------------------------
+// FETCH COWORKING SPACES FROM OSM
+// ------------------------------------------------------------
+async function loadCoworking(lat, lon, radius) {
+  clearMarkers();
+  statusEl.textContent = "Searching coworking spaces…";
+
+  const query = buildQuery(lat, lon, radius);
+
+  try {
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: query,
+      headers: { "Content-Type": "text/plain" }
+    });
+
+    const data = await res.json();
+    statusEl.textContent = `Found ${data.elements.length} locations.`;
+
+    data.elements.forEach(el => {
+      const coords = el.type === "node" 
+        ? [el.lon, el.lat] 
+        : el.center ? [el.center.lon, el.center.lat] : null;
+
+      if (!coords) return;
+
+      const name = el.tags.name || "Coworking Space";
+
+      // Marker
+      const markerEl = document.createElement("div");
+      markerEl.className = "marker";
+
+      const marker = new mapboxgl.Marker(markerEl)
+        .setLngLat(coords)
+        .addTo(map);
+
+      markers.push(marker);
+
+      // Popup
+      const popupHTML = `
+        <div class="popup">
+          <h3>${name}</h3>
+          <p><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${coords[1]},${coords[0]}">
+            Open in Google Maps
+          </a></p>
+        </div>
+      `;
+
+      marker.setPopup(new mapboxgl.Popup({ offset: 10 }).setHTML(popupHTML));
+    });
+
+  } catch (err) {
+    statusEl.textContent = "Error loading data";
+    console.error(err);
+  }
+}
+
+// ------------------------------------------------------------
+// GEOLOCATION
+// ------------------------------------------------------------
+function getRadius() {
+  return parseInt(document.getElementById("radiusSelect").value, 10);
+}
+
+function locateAndLoad() {
+  statusEl.textContent = "Locating…";
+
+  if (!navigator.geolocation) {
+    statusEl.textContent = "Location not supported — using default BLR";
+    loadCoworking(DEFAULT_BLR.lat, DEFAULT_BLR.lon, getRadius());
+    return;
   }
 
-  // Fetch OSM via Overpass public endpoint
-  async function fetchCoworking(lat, lon, radius) {
-    clearMarkers();
-    statusEl.textContent = 'Searching OpenStreetMap...';
-    const q = buildOverpassQuery(lat, lon, radius);
-    const endpoint = 'https://overpass-api.de/api/interpreter';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
 
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: q,
-        headers: { 'Content-Type': 'text/plain' }
-      });
-      if (!res.ok) throw new Error('Overpass request failed: ' + res.statusText);
-      const data = await res.json();
-      statusEl.textContent = `Found ${data.elements.length} items.`;
-      if (data.elements.length === 0) {
-        statusEl.textContent = 'No coworking spaces found in this radius. Try increasing radius or use alternate data sources.';
-      }
-      // Add markers
-      data.elements.forEach(el => {
-        // nodes have lat/lon; ways/relations have center
-        const latlng = el.type === 'node'
-          ? [el.lon, el.lat]
-          : (el.center ? [el.center.lon, el.center.lat] : null);
-        if (!latlng) return;
-        const name = el.tags && (el.tags.name || el.tags['coworking:name'] || 'Coworking');
-        const markerEl = document.createElement('div');
-        markerEl.className = 'marker';
-        const marker = new maplibregl.Marker(markerEl)
-          .setLngLat(latlng)
-          .addTo(map);
-        markers.push(marker);
+      map.flyTo({ center: [lon, lat], zoom: 13 });
 
-        const popupHtml = `
-          <div class="popup">
-            <h3>${esc(name)}</h3>
-            <p>${el.tags && el.tags['addr:street'] ? esc(el.tags['addr:street']) + ', ' + esc(el.tags['addr:city']||'') : ''}</p>
-            <p style="margin-top:6px;font-size:12px;color:#666">Tags: ${esc(JSON.stringify(el.tags || {}))}</p>
-            <p style="margin-top:6px"><a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latlng[1]+','+latlng[0])}">Open in Google Maps</a></p>
-          </div>
-        `;
-        marker.getElement().addEventListener('click', () => {
-          new maplibregl.Popup({ offset: 12 })
-            .setLngLat(latlng)
-            .setHTML(popupHtml)
-            .addTo(map);
-        });
-      });
-    } catch (err) {
-      console.error(err);
-      statusEl.textContent = 'Error fetching data: ' + err.message;
+      loadCoworking(lat, lon, getRadius());
+    },
+    () => {
+      statusEl.textContent = "Location denied — using BLR center";
+      loadCoworking(DEFAULT_BLR.lat, DEFAULT_BLR.lon, getRadius());
     }
-  }
+  );
+}
 
-  // Try to get browser location; else use Bangalore center
-  function findAndLoad(radius) {
-    statusEl.textContent = 'Locating...';
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(pos => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        map.flyTo({ center: [lon, lat], zoom: 13 });
-        fetchCoworking(lat, lon, radius);
-      }, err => {
-        console.warn('geoloc fail', err);
-        statusEl.textContent = 'Geolocation denied / unavailable — using Bangalore center.';
-        map.flyTo({ center: [BENGALURU.lon, BENGALURU.lat], zoom: 12 });
-        fetchCoworking(BENGALURU.lat, BENGALURU.lon, radius);
-      }, { timeout: 10000 });
-    } else {
-      statusEl.textContent = 'Geolocation not supported — using Bangalore center.';
-      map.flyTo({ center: [BENGALURU.lon, BENGALURU.lat], zoom: 12 });
-      fetchCoworking(BENGALURU.lat, BENGALURU.lon, radius);
-    }
-  }
+// ------------------------------------------------------------
+// BUTTONS
+// ------------------------------------------------------------
+document.getElementById("locateBtn").onclick = locateAndLoad;
 
-  // UI wiring
-  locateBtn.addEventListener('click', () => {
-    const radius = parseInt(radiusSelect.value,10);
-    findAndLoad(radius);
-  });
-  refreshBtn.addEventListener('click', () => {
-    const center = map.getCenter();
-    const radius = parseInt(radiusSelect.value,10);
-    fetchCoworking(center.lat, center.lng, radius);
-  });
+document.getElementById("refreshBtn").onclick = () => {
+  const c = map.getCenter();
+  loadCoworking(c.lat, c.lng, getRadius());
+};
 
-  // Load initial view: Bangalore center, but run initial fetch
-  map.on('load', () => {
-    findAndLoad(parseInt(radiusSelect.value,10));
-  });
+// ------------------------------------------------------------
+// INITIAL LOAD
+// ------------------------------------------------------------
+map.on("load", () => {
+  locateAndLoad();
+});
+</script>
 
-  </script>
 </body>
 </html>
